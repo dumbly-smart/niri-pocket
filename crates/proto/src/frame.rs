@@ -50,6 +50,8 @@ pub async fn read_message<T: DeserializeOwned>(
 pub struct VideoFrame {
     pub seq: u32,
     pub keyframe: bool,
+    pub width: u16,
+    pub height: u16,
     pub data: Vec<u8>,
 }
 
@@ -60,10 +62,12 @@ pub async fn write_video(
     if frame.data.len() > MAX_VIDEO_FRAME {
         return Err(FrameError::TooLarge(frame.data.len()));
     }
-    let mut head = [0u8; 9];
+    let mut head = [0u8; 13];
     head[..4].copy_from_slice(&frame.seq.to_le_bytes());
     head[4] = frame.keyframe as u8;
-    head[5..].copy_from_slice(&(frame.data.len() as u32).to_le_bytes());
+    head[5..7].copy_from_slice(&frame.width.to_le_bytes());
+    head[7..9].copy_from_slice(&frame.height.to_le_bytes());
+    head[9..].copy_from_slice(&(frame.data.len() as u32).to_le_bytes());
     out.write_all(&head).await?;
     out.write_all(&frame.data).await?;
     Ok(())
@@ -72,13 +76,15 @@ pub async fn write_video(
 pub async fn read_video(input: &mut (impl AsyncRead + Unpin)) -> Result<VideoFrame, FrameError> {
     let seq = input.read_u32_le().await?;
     let keyframe = input.read_u8().await? != 0;
+    let width = input.read_u16_le().await?;
+    let height = input.read_u16_le().await?;
     let len = input.read_u32_le().await? as usize;
     if len > MAX_VIDEO_FRAME {
         return Err(FrameError::TooLarge(len));
     }
     let mut data = vec![0; len];
     input.read_exact(&mut data).await?;
-    Ok(VideoFrame { seq, keyframe, data })
+    Ok(VideoFrame { seq, keyframe, width, height, data })
 }
 
 #[cfg(test)]
@@ -106,7 +112,13 @@ mod tests {
 
     #[tokio::test]
     async fn video_round_trips() {
-        let frame = VideoFrame { seq: 7, keyframe: true, data: vec![0, 0, 0, 1, 0x65] };
+        let frame = VideoFrame {
+            seq: 7,
+            keyframe: true,
+            width: 1920,
+            height: 1200,
+            data: vec![0, 0, 0, 1, 0x65],
+        };
         let mut wire = Vec::new();
         write_video(&mut wire, &frame).await.unwrap();
         assert_eq!(read_video(&mut wire.as_slice()).await.unwrap(), frame);
@@ -118,7 +130,7 @@ mod tests {
         let err = read_message::<ClientMsg>(&mut wire.as_slice()).await.unwrap_err();
         assert!(matches!(err, FrameError::TooLarge(_)));
 
-        let mut video = vec![0; 5];
+        let mut video = vec![0; 9];
         video.extend_from_slice(&u32::MAX.to_le_bytes());
         let err = read_video(&mut video.as_slice()).await.unwrap_err();
         assert!(matches!(err, FrameError::TooLarge(_)));

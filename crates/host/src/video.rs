@@ -252,7 +252,13 @@ impl Encoder {
                     seq += 1;
                     let keyframe = !buffer.flags().contains(gst::BufferFlags::DELTA_UNIT);
                     events
-                        .send(VideoEvent::Frame(VideoFrame { seq, keyframe, data }))
+                        .send(VideoEvent::Frame(VideoFrame {
+                            seq,
+                            keyframe,
+                            width: width as u16,
+                            height: height as u16,
+                            data,
+                        }))
                         .map_err(|_| gst::FlowError::Eos)?;
                     Ok(gst::FlowSuccess::Ok)
                 })
