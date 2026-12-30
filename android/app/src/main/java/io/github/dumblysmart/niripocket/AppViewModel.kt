@@ -1,5 +1,6 @@
 package io.github.dumblysmart.niripocket
 
+import android.app.Activity
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -12,6 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -208,18 +212,41 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         Core.pair(current.address.split(',').filter { it.isNotBlank() }, code)
     }
 
-    /** `niripocket://pair?c=CODE&a=ADDRESS,ADDRESS` from the desktop's QR code. */
-    fun openPairingLink(link: Uri) {
-        if (link.scheme != "niripocket" || link.host != "pair") return
+    /** Read the QR code shown by `niri-pocket pair`. */
+    fun scan(activity: Activity) {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        GmsBarcodeScanning.getClient(activity, options).startScan()
+            .addOnSuccessListener { code ->
+                val link = code.rawValue?.let(Uri::parse)
+                if (link == null || !openPairingLink(link)) {
+                    notice = "That is not a niri pocket code. Run niri-pocket pair on the desktop."
+                }
+            }
+            .addOnFailureListener {
+                Log.w("niri-pocket", "scanner failed", it)
+                notice = "The scanner is not available. Use the camera app or type the code."
+            }
+    }
+
+    /**
+     * Pair from `niripocket://pair?c=CODE&a=ADDRESS,ADDRESS`, the desktop's QR code.
+     * Returns whether [link] was a pairing link at all.
+     */
+    fun openPairingLink(link: Uri): Boolean {
+        if (link.scheme != "niripocket" || link.host != "pair") return false
         val code = link.getQueryParameter("c").orEmpty().filter(Char::isDigit)
         val addresses = link.getQueryParameter("a").orEmpty()
         if (code.length != CODE_LENGTH || addresses.isBlank()) {
             notice = "That pairing link is incomplete."
-            return
+            return true
         }
         if (remote != null) close()
         pairing = Pairing(name = null, address = addresses)
         submitCode(code)
+        return true
     }
 
     companion object {

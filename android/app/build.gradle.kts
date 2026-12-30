@@ -54,4 +54,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
+    // Scans through Google Play services, so the app needs no camera permission.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

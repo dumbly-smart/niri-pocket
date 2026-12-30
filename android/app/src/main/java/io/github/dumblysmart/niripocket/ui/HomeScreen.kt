@@ -1,5 +1,6 @@
 package io.github.dumblysmart.niripocket.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +54,7 @@ import io.github.dumblysmart.niripocket.Pairing
 
 @Composable
 fun HomeScreen(model: AppViewModel) {
+    val activity = LocalActivity.current
     val insets = WindowInsets.safeDrawing.asPaddingValues()
     val (paired, nearby) = model.hosts.partition { it.paired }
     Box(Modifier.fillMaxSize().background(Ink.back)) {
@@ -96,7 +99,7 @@ fun HomeScreen(model: AppViewModel) {
                     Text(
                         if (model.searched) {
                             "No desktops found yet. On your niri desktop, run niri-pocket serve, " +
-                                "then niri-pocket pair, and scan the code it shows with your camera."
+                                "then niri-pocket pair, and scan the QR code it shows."
                         } else {
                             "Looking for desktops…"
                         },
@@ -107,12 +110,22 @@ fun HomeScreen(model: AppViewModel) {
                 }
             }
             item {
-                Key(
-                    onClick = { model.pairing = Pairing(name = null, address = "") },
-                    modifier = Modifier.padding(top = 16.dp),
-                    icon = Icons.Outlined.Add,
-                    label = "Add by address",
-                )
+                Row(
+                    Modifier.padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Key(
+                        onClick = { activity?.let(model::scan) },
+                        icon = Icons.Outlined.QrCodeScanner,
+                        label = "Scan QR code",
+                        lit = paired.isEmpty(),
+                    )
+                    Key(
+                        onClick = { model.pairing = Pairing(name = null, address = "") },
+                        icon = Icons.Outlined.Add,
+                        label = "Add by address",
+                    )
+                }
             }
         }
     }
