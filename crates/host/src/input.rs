@@ -207,7 +207,6 @@ impl Devices {
             }
             Input::Scroll { dx, dy } if dx.is_finite() && dy.is_finite() => {
                 use wl_pointer::Axis::{HorizontalScroll, VerticalScroll};
-                self.pointer.axis_source(wl_pointer::AxisSource::Finger);
                 if dx == 0.0 && dy == 0.0 {
                     self.pointer.axis_stop(now, VerticalScroll);
                     self.pointer.axis_stop(now, HorizontalScroll);
@@ -218,6 +217,8 @@ impl Devices {
                 if dx != 0.0 {
                     self.pointer.axis(now, HorizontalScroll, dx.into());
                 }
+                // niri ignores a source that arrives before the first axis event.
+                self.pointer.axis_source(wl_pointer::AxisSource::Finger);
                 self.pointer.frame();
             }
             Input::Key { code, pressed } if (1..=KEY_LIMIT).contains(&code) => {
