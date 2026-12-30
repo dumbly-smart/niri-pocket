@@ -1133,6 +1133,7 @@ dependencies = [
 name = "niri-pocket-client"
 version = "0.1.0"
 dependencies = [
+ "if-addrs",
  "log",
  "niri-pocket-proto",
  "quinn",

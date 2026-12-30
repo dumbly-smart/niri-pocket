@@ -16,6 +16,7 @@ niri-pocket-client = { path = "crates/client" }
 anyhow = "1"
 hkdf = "0.12"
 hmac = "0.12"
+if-addrs = "0.13"
 log = "0.4"
 postcard = { version = "1.1", features = ["use-std"] }
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "log"] }

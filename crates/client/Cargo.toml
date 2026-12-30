@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+if-addrs.workspace = true
 log.workspace = true
 niri-pocket-proto.workspace = true
 quinn.workspace = true

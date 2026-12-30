@@ -1,4 +1,8 @@
-use std::{collections::HashMap, net::SocketAddr, time::Duration};
+use std::{
+    collections::HashMap,
+    net::{Ipv4Addr, SocketAddr},
+    time::Duration,
+};
 
 use niri_pocket_proto::{
     DISCOVERY_PORT,
@@ -14,6 +18,29 @@ pub struct Found {
     pub addresses: Vec<SocketAddr>,
 }
 
+/// The broadcast address of every network this device is on.
+///
+/// 255.255.255.255 alone only covers the default route, which on a phone sharing its
+/// connection over USB or as a hotspot is the mobile network, not the desktop's.
+fn broadcast_addresses() -> Vec<SocketAddr> {
+    let mut all: Vec<Ipv4Addr> = vec![Ipv4Addr::BROADCAST];
+    match if_addrs::get_if_addrs() {
+        Ok(interfaces) => {
+            for interface in interfaces {
+                if let if_addrs::IfAddr::V4(v4) = interface.addr
+                    && !v4.ip.is_loopback()
+                    && let Some(broadcast) = v4.broadcast
+                    && !all.contains(&broadcast)
+                {
+                    all.push(broadcast);
+                }
+            }
+        }
+        Err(e) => log::warn!("could not list networks: {e}"),
+    }
+    all.into_iter().map(|ip| (ip, DISCOVERY_PORT).into()).collect()
+}
+
 /// Broadcast a probe and collect the hosts that answer within `wait`.
 ///
 /// `extra` are addresses to ask directly, for hosts a broadcast cannot reach
@@ -21,7 +48,7 @@ pub struct Found {
 pub async fn discover(wait: Duration, extra: &[SocketAddr]) -> std::io::Result<Vec<Found>> {
     let socket = UdpSocket::bind("0.0.0.0:0").await?;
     socket.set_broadcast(true)?;
-    let mut targets: Vec<SocketAddr> = vec![([255, 255, 255, 255], DISCOVERY_PORT).into()];
+    let mut targets = broadcast_addresses();
     targets.extend(
         extra
             .iter()
@@ -36,7 +63,7 @@ pub async fn discover(wait: Duration, extra: &[SocketAddr]) -> std::io::Result<V
     for round_end in [Instant::now() + wait / 3, end] {
         for target in &targets {
             if let Err(e) = socket.send_to(&probe(), target).await {
-                log::debug!("probe to {target}: {e}");
+                log::info!("probe to {target}: {e}");
             }
         }
         while let Ok(received) =
