@@ -1,0 +1,22 @@
+[package]
+name = "niri-pocket-proto"
+description = "Wire protocol, identity and pairing shared by the niri-pocket host and app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hkdf.workspace = true
+hmac.workspace = true
+postcard.workspace = true
+rand.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+serde.workspace = true
+sha2.workspace = true
+spake2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
