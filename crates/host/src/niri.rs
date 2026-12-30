@@ -51,6 +51,10 @@ impl Niri {
             .context("niri is not running (no IPC socket found)")
     }
 
+    pub fn socket(&self) -> &std::path::Path {
+        &self.socket
+    }
+
     async fn open(&self, request: &Value) -> Result<(BufReader<UnixStream>, Value)> {
         let mut stream = UnixStream::connect(&self.socket).await.context("niri is not running")?;
         stream.write_all(format!("{request}\n").as_bytes()).await?;

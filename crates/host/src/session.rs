@@ -17,6 +17,7 @@ use crate::{
     apps,
     input::{self, Input},
     niri::Niri,
+    shortcuts,
     store::Config,
     system,
     video::{Video, VideoEvent},
@@ -51,7 +52,7 @@ pub async fn run(
     let watcher = tokio::spawn(follow_niri(state, out.clone()));
     let forwarder = tokio::spawn(forward_desktop(desktop.clone(), out.clone()));
 
-    let input = input::start().map_err(|e| {
+    let input = input::start(config.uinput).map_err(|e| {
         let _ = out.send(HostMsg::Error(format!("Input does not work: {e:#}")));
     });
     let mut session = Session { connection, config, out, desktop, input: input.ok(), video: None };
@@ -146,6 +147,20 @@ impl Session {
                 let entry = entries.into_iter().find(|e| e.app.id == id);
                 let entry = entry.context("that app is no longer installed")?;
                 Niri::find()?.spawn(&entry.command).await
+            }),
+            ClientMsg::ListShortcuts => {
+                let out = self.out.clone();
+                self.background(async move {
+                    let binds = tokio::task::spawn_blocking(shortcuts::list).await??;
+                    let binds = binds.into_iter().map(|b| b.shortcut).collect();
+                    let _ = out.send(HostMsg::Shortcuts(binds));
+                    Ok(())
+                })
+            }
+            ClientMsg::RunShortcut(keys) => self.background(async move {
+                let binds = tokio::task::spawn_blocking(shortcuts::list).await??;
+                let bind = binds.into_iter().find(|b| b.shortcut.keys == keys);
+                bind.context("that shortcut is no longer configured")?.run().await
             }),
             ClientMsg::GetClipboard => {
                 let out = self.out.clone();

@@ -102,6 +102,10 @@ pub enum ClientMsg {
     LaunchApp(String),
     GetClipboard,
     SetClipboard(String),
+    /// Ask for the key bindings in the desktop's niri configuration.
+    ListShortcuts,
+    /// Do what the binding with these keys does.
+    RunShortcut(String),
 }
 
 /// The compositor actions the app can ask for.
@@ -196,6 +200,24 @@ pub struct App {
     pub description: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum ShortcutGroup {
+    Programs,
+    Windows,
+    Workspaces,
+    Monitors,
+    Other,
+}
+
+/// One key binding from the desktop's niri configuration.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shortcut {
+    /// For example `Super+Shift+F`; unique.
+    pub keys: String,
+    pub title: String,
+    pub group: ShortcutGroup,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum HostMsg {
     /// Full compositor state; sent on connect and after every change.
@@ -212,4 +234,5 @@ pub enum HostMsg {
     Clipboard(String),
     /// Something the user asked for did not work.
     Error(String),
+    Shortcuts(Vec<Shortcut>),
 }

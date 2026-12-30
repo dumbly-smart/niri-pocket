@@ -11,9 +11,11 @@ repository.workspace = true
 anyhow.workspace = true
 clap = { version = "4", features = ["derive"] }
 env_logger = "0.11"
+evdev = "0.13"
 gstreamer = "0.25"
 gstreamer-app = "0.25"
 if-addrs.workspace = true
+kdl = { version = "6", features = ["v1"] }
 log.workspace = true
 memmap2 = "0.9"
 niri-pocket-proto.workspace = true
