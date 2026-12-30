@@ -1,6 +1,7 @@
 package io.github.dumblysmart.niripocket.ui
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewColumn
@@ -54,7 +57,7 @@ import io.github.dumblysmart.niripocket.Link
 private enum class Tab(val label: String, val icon: ImageVector) {
     Windows("Windows", Icons.Outlined.ViewColumn),
     Touchpad("Touchpad", Icons.Outlined.TouchApp),
-    Keyboard("Keyboard", Icons.Outlined.Keyboard),
+    Shortcuts("Shortcuts", Icons.Outlined.Bolt),
     Apps("Apps", Icons.Outlined.Apps),
     Controls("Controls", Icons.Outlined.Tune),
 }
@@ -71,6 +74,9 @@ fun RemoteScreen(model: AppViewModel) {
 @Composable
 private fun Portrait(model: AppViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.Windows) }
+    // The keyboard takes the panel's place, whichever tab is open.
+    var typing by rememberSaveable { mutableStateOf(false) }
+    BackHandler(typing) { typing = false }
     Column(
         Modifier.fillMaxSize().background(Ink.back).statusBarsPadding().imePadding()
             .navigationBarsPadding(),
@@ -90,6 +96,13 @@ private fun Portrait(model: AppViewModel) {
             IconButton(onClick = { Core.niri("ToggleOverview") }) {
                 Icon(Icons.Outlined.GridView, "Overview")
             }
+            IconButton(onClick = { typing = !typing }) {
+                Icon(
+                    if (typing) Icons.Outlined.KeyboardHide else Icons.Outlined.Keyboard,
+                    if (typing) "Hide keyboard" else "Type on the desktop",
+                    tint = if (typing) Ink.accent else Ink.text,
+                )
+            }
         }
         ScreenView(model, Modifier.fillMaxWidth().aspectRatio(1.6f))
         val link = model.link
@@ -97,15 +110,17 @@ private fun Portrait(model: AppViewModel) {
             Key(model::retry, Modifier.padding(16.dp), label = "Try again")
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (tab) {
+            if (typing) {
+                KeyboardPanel()
+            } else when (tab) {
                 Tab.Windows -> WindowsPanel(model)
                 Tab.Touchpad -> TouchpadPanel()
-                Tab.Keyboard -> KeyboardPanel()
+                Tab.Shortcuts -> ShortcutsPanel(model)
                 Tab.Apps -> AppsPanel(model, onLaunch = { tab = Tab.Windows })
                 Tab.Controls -> ControlsPanel(model)
             }
         }
-        Row(Modifier.fillMaxWidth().background(Ink.panel)) {
+        if (!typing) Row(Modifier.fillMaxWidth().background(Ink.panel)) {
             for (t in Tab.entries) {
                 val color = if (t == tab) Ink.accent else Ink.muted
                 Column(

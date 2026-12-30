@@ -93,6 +93,8 @@ object Core {
     fun system(action: String) = send(JSONObject().put("System", action))
     fun listApps() = send("ListApps" as Any)
     fun launch(id: String) = send(JSONObject().put("LaunchApp", id))
+    fun listShortcuts() = send("ListShortcuts" as Any)
+    fun runShortcut(keys: String) = send(JSONObject().put("RunShortcut", keys))
     fun getClipboard() = send("GetClipboard" as Any)
     fun setClipboard(text: String) = send(JSONObject().put("SetClipboard", text))
 }

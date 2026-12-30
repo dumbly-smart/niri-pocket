@@ -47,6 +47,9 @@ data class Desktop(
 
 data class DesktopApp(val id: String, val name: String, val description: String)
 
+/** A key binding from the desktop's niri configuration. */
+data class Shortcut(val keys: String, val title: String, val group: String)
+
 enum class Quality(
     val label: String,
     val width: Int,
@@ -104,6 +107,10 @@ fun parseDesktop(json: JSONObject) = Desktop(
         )
     },
 )
+
+fun parseShortcuts(json: JSONArray) = json.map {
+    Shortcut(it.getString("keys"), it.getString("title"), it.getString("group"))
+}
 
 fun parseApps(json: JSONArray) = json.map {
     DesktopApp(it.getString("id"), it.getString("name"), it.getString("description"))

@@ -57,6 +57,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var apps by mutableStateOf(emptyList<DesktopApp>())
         private set
+    var shortcuts by mutableStateOf(emptyList<Shortcut>())
+        private set
     var videoSize by mutableStateOf<Pair<Int, Int>?>(null)
         private set
     var videoError by mutableStateOf<String?>(null)
@@ -117,6 +119,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 link = Link.Up
                 startVideo()
                 Core.listApps()
+                Core.listShortcuts()
             }
             "lost" -> link = Link.Down(event.getString("reason"), event.getBoolean("retrying"))
             "host" -> {
@@ -124,6 +127,8 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 when (message.keys().next()) {
                     "Desktop" -> desktop = parseDesktop(message.getJSONObject("Desktop"))
                     "Apps" -> apps = parseApps(message.getJSONArray("Apps"))
+                    "Shortcuts" ->
+                        shortcuts = parseShortcuts(message.getJSONArray("Shortcuts"))
                     "Error" -> notice = message.getString("Error")
                     "VideoStarted" -> {
                         val video = message.getJSONObject("VideoStarted")
@@ -164,6 +169,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         link = Link.Connecting
         desktop = Desktop()
         apps = emptyList()
+        shortcuts = emptyList()
         videoSize = null
         videoError = null
         Core.connect(host.fingerprint)
