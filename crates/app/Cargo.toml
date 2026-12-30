@@ -1,11 +1,28 @@
 [package]
 name = "niri-pocket-app"
-description = "The niri-pocket phone app"
+description = "The Rust core inside the niri-pocket phone app"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+name = "niri_pocket"
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
+log.workspace = true
+niri-pocket-client.workspace = true
 niri-pocket-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = { version = "0.15", default-features = false }
+jni = "0.22"
+ndk = { version = "0.9", features = ["api-level-30", "media", "nativewindow"] }
+
+[dev-dependencies]
+niri-pocket.path = "../host"
