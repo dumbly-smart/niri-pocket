@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/dumbly-smart/niri-pocket"
+
+[workspace.dependencies]
+niri-pocket-proto = { path = "crates/proto" }
+niri-pocket-client = { path = "crates/client" }
+
+anyhow = "1"
+hkdf = "0.12"
+hmac = "0.12"
+log = "0.4"
+postcard = { version = "1.1", features = ["use-std"] }
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-ring", "log"] }
+rand = "0.9"
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+spake2 = "0.4"
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time"] }
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# Debug builds of the UI and codec glue are unusably slow without this.
+[profile.dev.package."*"]
+opt-level = 2
