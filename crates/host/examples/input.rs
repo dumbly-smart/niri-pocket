@@ -17,7 +17,7 @@ async fn main() -> anyhow::Result<()> {
     println!("{desktop:#?}");
     let pause = || std::thread::sleep(Duration::from_millis(250));
 
-    let devices = input::start()?;
+    let devices = input::start(false)?;
     let key = |code, pressed| devices.send(Input::Key { code, pressed });
     let click = |button| {
         devices.send(Input::Button { button, pressed: true })?;

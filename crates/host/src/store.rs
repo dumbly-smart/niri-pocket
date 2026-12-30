@@ -18,11 +18,13 @@ pub struct Config {
     pub name: Option<String>,
     /// Command that locks the session. Defaults to the first known locker found.
     pub lock: Option<Vec<String>>,
+    /// Press keys through /dev/uinput if permitted, which niri's own shortcuts need.
+    pub uinput: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { port: DEFAULT_PORT, name: None, lock: None }
+        Self { port: DEFAULT_PORT, name: None, lock: None, uinput: true }
     }
 }
 

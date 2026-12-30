@@ -67,12 +67,16 @@ pub enum Input {
 }
 
 /// Start the input thread. It releases everything it holds when the sender is dropped.
-pub fn start() -> Result<mpsc::Sender<Input>> {
+///
+/// With `real_keyboard`, key presses go through the kernel where that is permitted, so
+/// that they also trigger the compositor's own shortcuts. They then reach whichever
+/// session is in the foreground, not necessarily the one in `WAYLAND_DISPLAY`.
+pub fn start(real_keyboard: bool) -> Result<mpsc::Sender<Input>> {
     let (tx, rx) = mpsc::channel();
     let (opened, result) = mpsc::channel();
     std::thread::Builder::new().name("input".into()).spawn(move || {
         // Opened here because xkb state cannot move between threads.
-        let mut devices = match Devices::open() {
+        let mut devices = match Devices::open(real_keyboard) {
             Ok(devices) => devices,
             Err(e) => return drop(opened.send(Err(e))),
         };
@@ -109,16 +113,19 @@ struct Devices {
     /// Absolute pointer, tied to one output.
     screen: Option<ZwlrVirtualPointerV1>,
     keyboard: ZwpVirtualKeyboardV1,
+    /// Used for key presses instead of `keyboard` when available.
+    kernel: Option<evdev::uinput::VirtualDevice>,
     /// Types characters the user's layout lacks, using keymaps made on the spot.
     spare: ZwpVirtualKeyboardV1,
     layout: Layout,
     held_keys: HashSet<u32>,
+    kernel_keys: HashSet<u16>,
     held_buttons: HashSet<u32>,
     started: Instant,
 }
 
 impl Devices {
-    fn open() -> Result<Self> {
+    fn open(real_keyboard: bool) -> Result<Self> {
         let connection = Connection::connect_to_env().context("connecting to Wayland")?;
         let (globals, mut queue) = registry_queue_init::<State>(&connection)?;
         let qh = queue.handle();
@@ -142,7 +149,11 @@ impl Devices {
         queue.roundtrip(&mut state)?;
         let layout = Layout::new(state.keymap.take())?;
         upload(&keyboard, &layout.text)?;
+        let kernel = real_keyboard.then(kernel_keyboard).and_then(|made| {
+            made.inspect_err(|e| log::info!("niri shortcuts will not work: /dev/uinput: {e}")).ok()
+        });
         Ok(Self {
+            kernel,
             queue,
             state,
             seat,
@@ -153,6 +164,7 @@ impl Devices {
             spare,
             layout,
             held_keys: HashSet::new(),
+            kernel_keys: HashSet::new(),
             held_buttons: HashSet::new(),
             started: Instant::now(),
         })
@@ -222,7 +234,7 @@ impl Devices {
                 self.pointer.frame();
             }
             Input::Key { code, pressed } if (1..=KEY_LIMIT).contains(&code) => {
-                self.key(code.into(), pressed);
+                self.press(code, pressed);
             }
             Input::Text(text) => self.type_text(&text),
             Input::Motion { .. }
@@ -243,6 +255,19 @@ impl Devices {
             };
             self.pointer.button(self.now(), code, state);
             self.pointer.frame();
+        }
+    }
+
+    /// A key the person pressed, as opposed to one that types part of a text.
+    fn press(&mut self, code: u16, pressed: bool) {
+        let Some(kernel) = &mut self.kernel else { return self.key(code.into(), pressed) };
+        let changed =
+            if pressed { self.kernel_keys.insert(code) } else { self.kernel_keys.remove(&code) };
+        if changed {
+            let event = evdev::InputEvent::new(evdev::EventType::KEY.0, code, pressed.into());
+            if let Err(e) = kernel.emit(&[event]) {
+                log::warn!("could not press a key: {e}");
+            }
         }
     }
 
@@ -313,6 +338,9 @@ impl Devices {
     }
 
     fn release_all(&mut self) {
+        for code in self.kernel_keys.clone() {
+            self.press(code, false);
+        }
         for code in self.held_keys.clone() {
             self.key(code, false);
         }
@@ -320,6 +348,16 @@ impl Devices {
             self.button(code, false);
         }
     }
+}
+
+fn kernel_keyboard() -> std::io::Result<evdev::uinput::VirtualDevice> {
+    use evdev::KeyCode;
+    // With these, logind would treat the device as a power button.
+    const POWER: [KeyCode; 4] =
+        [KeyCode::KEY_POWER, KeyCode::KEY_SLEEP, KeyCode::KEY_WAKEUP, KeyCode::KEY_SUSPEND];
+    let keys: evdev::AttributeSet<KeyCode> =
+        (1..=KEY_LIMIT).map(KeyCode).filter(|k| !POWER.contains(k)).collect();
+    evdev::uinput::VirtualDevice::builder()?.name("niri-pocket keyboard").with_keys(&keys)?.build()
 }
 
 trait Version2 {
