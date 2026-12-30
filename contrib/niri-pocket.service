@@ -1,0 +1,12 @@
+[Unit]
+Description=Control this niri desktop from a paired phone
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.cargo/bin/niri-pocket serve
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
