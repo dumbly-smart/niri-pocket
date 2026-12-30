@@ -1,0 +1,11 @@
+[package]
+name = "niri-pocket-app"
+description = "The niri-pocket phone app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+niri-pocket-proto.workspace = true

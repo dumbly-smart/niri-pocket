@@ -998,6 +998,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "niri-pocket-app"
+version = "0.1.0"
+dependencies = [
+ "niri-pocket-proto",
+]
+
+[[package]]
 name = "niri-pocket-client"
 version = "0.1.0"
 dependencies = [
