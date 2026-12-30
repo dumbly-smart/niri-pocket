@@ -3,11 +3,14 @@
 
 use std::{fmt, path::Path, sync::Arc};
 
+pub use rustls::pki_types::CertificateDer;
 use rustls::{
-    DigitallySignedStruct, DistinguishedName, SignatureScheme,
+    ClientConfig, DigitallySignedStruct, DistinguishedName, ServerConfig, SignatureScheme,
+    client::Resumption,
     client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
     crypto::{CryptoProvider, verify_tls12_signature, verify_tls13_signature},
-    pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime},
+    pki_types::{PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime},
+    server::NoServerSessionStorage,
     server::danger::{ClientCertVerified, ClientCertVerifier},
 };
 use serde::{Deserialize, Serialize};
@@ -94,6 +97,33 @@ impl Identity {
 
     pub fn key(&self) -> PrivateKeyDer<'static> {
         PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.key.clone()))
+    }
+}
+
+impl Identity {
+    /// TLS for the app. With a pin, only that host completes the handshake.
+    pub fn client_tls(&self, pin: Option<Fingerprint>) -> Result<ClientConfig, rustls::Error> {
+        let mut config = ClientConfig::builder_with_provider(crypto_provider())
+            .with_protocol_versions(&[&rustls::version::TLS13])?
+            .dangerous()
+            .with_custom_certificate_verifier(PeerVerifier::new(pin))
+            .with_client_auth_cert(vec![self.cert()], self.key())?;
+        config.alpn_protocols = vec![crate::ALPN.to_vec()];
+        config.resumption = Resumption::disabled();
+        Ok(config)
+    }
+
+    /// TLS for the host. Every app must present a certificate; whether that
+    /// certificate is *known* is decided after the handshake.
+    pub fn server_tls(&self) -> Result<ServerConfig, rustls::Error> {
+        let mut config = ServerConfig::builder_with_provider(crypto_provider())
+            .with_protocol_versions(&[&rustls::version::TLS13])?
+            .with_client_cert_verifier(PeerVerifier::new(None))
+            .with_single_cert(vec![self.cert()], self.key())?;
+        config.alpn_protocols = vec![crate::ALPN.to_vec()];
+        config.session_storage = Arc::new(NoServerSessionStorage {});
+        config.send_tls13_tickets = 0;
+        Ok(config)
     }
 }
 
