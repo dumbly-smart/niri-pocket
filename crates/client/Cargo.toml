@@ -1,0 +1,17 @@
+[package]
+name = "niri-pocket-client"
+description = "Connection core of the niri-pocket app, free of UI and platform code"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+log.workspace = true
+niri-pocket-proto.workspace = true
+quinn.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
