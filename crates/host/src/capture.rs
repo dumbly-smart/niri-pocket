@@ -153,6 +153,11 @@ impl Capture {
         Ok(Some((shm.layout, &shm.map)))
     }
 
+    /// Make the next capture return at once, changed or not.
+    pub fn force_next(&mut self) {
+        self.captured_once = false;
+    }
+
     /// The most recent picture again.
     pub fn last(&self) -> Option<(Layout, &[u8])> {
         // While a copy is outstanding the compositor may be writing; it only does so in
